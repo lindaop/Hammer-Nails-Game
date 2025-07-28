@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Hammer the Nails Game</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: url('game_background.jpg') no-repeat center center;
+      background-size: cover;
+      font-family: sans-serif;
+    }
+    #gameCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #leaderboard {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255,255,255,0.8);
+      padding: 10px;
+      border-radius: 5px;
+    }
+    #playerInput {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255,255,255,0.8);
+      padding: 10px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="612" height="408"></canvas>
+  <div id="leaderboard">
+    <h3>Top 10 Times</h3>
+    <ol id="topTimes"></ol>
+  </div>
+  <div id="playerInput">
+    <label>Enter Name: <input type="text" id="playerName"></label>
+    <button onclick="startGame()">Start</button>
+  </div>
+  <audio id="hammerSound" src="hammer-strike.mp3"></audio>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const hammerImg = new Image();
+    const nailImg = new Image();
+    hammerImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Hammer.svg/120px-Hammer.svg.png';
+    nailImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Nail_icon.svg/60px-Nail_icon.svg.png';
+
+    const hammerSound = document.getElementById('hammerSound');
+
+    let nails = [];
+    let currentNail = 0;
+    let hits = 0;
+    let gameStarted = false;
+    let startTime;
+    let playerName = "";
+
+    function initNails() {
+      nails = [];
+      for (let i = 0; i < 5; i++) {
+        nails.push({ x: 100 + i * 100, y: 300, depth: 0 });
+      }
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      nails.forEach(nail => {
+        ctx.drawImage(nailImg, nail.x, nail.y + nail.depth, 20, 40);
+      });
+      if (gameStarted) {
+        const hammerX = nails[currentNail].x - 10;
+        const hammerY = nails[currentNail].y - 60;
+        ctx.save();
+        ctx.translate(hammerX + 30, hammerY + 30);
+        ctx.rotate(Math.sin(Date.now() / 100) * 0.2);
+        ctx.drawImage(hammerImg, -30, -30, 60, 60);
+        ctx.restore();
+      }
+      requestAnimationFrame(drawGame);
+    }
+
+    function startGame() {
+      playerName = document.getElementById('playerName').value || "Player";
+      initNails();
+      currentNail = 0;
+      hits = 0;
+      gameStarted = true;
+      startTime = Date.now();
+    }
+
+    function endGame() {
+      gameStarted = false;
+      const timeTaken = ((Date.now() - startTime) / 1000).toFixed(2);
+      let scores = JSON.parse(localStorage.getItem('topScores') || '[]');
+      scores.push({ name: playerName, time: parseFloat(timeTaken) });
+      scores.sort((a, b) => a.time - b.time);
+      scores = scores.slice(0, 10);
+      localStorage.setItem('topScores', JSON.stringify(scores));
+      updateLeaderboard();
+      alert(`Game Over! Time: ${timeTaken} seconds`);
+    }
+
+    function updateLeaderboard() {
+      const scores = JSON.parse(localStorage.getItem('topScores') || '[]');
+      const list = document.getElementById('topTimes');
+      list.innerHTML = '';
+      scores.forEach(score => {
+        const li = document.createElement('li');
+        li.textContent = `${score.name}: ${score.time}s`;
+        list.appendChild(li);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!gameStarted || e.code !== 'Space') return;
+      hammerSound.currentTime = 0;
+      hammerSound.play();
+      hits++;
+      if (hits >= 3) {
+        nails[currentNail].depth += 10;
+        hits = 0;
+        if (nails[currentNail].depth >= 30) {
+          currentNail++;
+          if (currentNail >= nails.length) {
+            endGame();
+          }
+        }
+      }
+    });
+
+    updateLeaderboard();
+    drawGame();
+  </script>
+</body>
+</html>

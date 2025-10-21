@@ -20,40 +20,48 @@
       position: absolute;
       top: 10px;
       left: 10px;
-      background: rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.9);
       padding: 10px;
       border-radius: 5px;
+      max-height: 300px;
+      overflow-y: auto;
     }
     #playerInput {
       position: absolute;
       top: 10px;
       right: 10px;
-      background: rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.9);
       padding: 10px;
       border-radius: 5px;
+    }
+    #gameInfo {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(255,255,255,0.9);
+      padding: 10px;
+      border-radius: 5px;
+      font-size: 14px;
     }
   </style>
 </head>
 <body>
-  <canvas id="gameCanvas" width="612" height="408"></canvas>
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
   <div id="leaderboard">
-    <h3>Top 10 Times</h3>
+    <h3>🏆 Top 10 Times</h3>
     <ol id="topTimes"></ol>
   </div>
   <div id="playerInput">
-    <label>Enter Name: <input type="text" id="playerName"></label>
-    <button onclick="startGame()">Start</button>
+    <label>Enter Name: <input type="text" id="playerName" maxlength="20"></label>
+    <button onclick="startGame()">Start Game</button>
   </div>
-  <audio id="hammerSound" src="hammer-strike.mp3"></audio>
+  <div id="gameInfo">
+    <div>Instructions: Press <strong>SPACE</strong> to hammer!</div>
+    <div id="currentProgress"></div>
+  </div>
   <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    const hammerImg = new Image();
-    const nailImg = new Image();
-    hammerImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Hammer.svg/120px-Hammer.svg.png';
-    nailImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Nail_icon.svg/60px-Nail_icon.svg.png';
-
-    const hammerSound = document.getElementById('hammerSound');
 
     let nails = [];
     let currentNail = 0;
@@ -61,38 +69,108 @@
     let gameStarted = false;
     let startTime;
     let playerName = "";
+    let imagesLoaded = false;
+    let hammerAngle = 0;
+
+    // Draw hammer using canvas
+    function drawHammer(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      
+      // Handle
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(-5, 0, 10, 80);
+      
+      // Hammer head
+      ctx.fillStyle = '#666';
+      ctx.fillRect(-25, -15, 50, 30);
+      
+      ctx.restore();
+    }
+
+    // Draw nail using canvas
+    function drawNail(x, y, depth) {
+      ctx.save();
+      
+      // Nail head
+      ctx.fillStyle = '#999';
+      ctx.beginPath();
+      ctx.arc(x + 10, y + depth, 8, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Nail body
+      ctx.fillStyle = '#888';
+      ctx.fillRect(x + 8, y + depth + 8, 4, 40 - depth);
+      
+      ctx.restore();
+    }
+
+    // Draw wood plank
+    function drawPlank() {
+      ctx.fillStyle = '#D2691E';
+      ctx.fillRect(50, 350, 700, 40);
+      
+      // Wood grain effect
+      ctx.strokeStyle = '#8B4513';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 5; i++) {
+        const y = 360 + i * 8;
+        ctx.beginPath();
+        ctx.moveTo(50, y);
+        ctx.lineTo(750, y);
+        ctx.stroke();
+      }
+    }
 
     function initNails() {
       nails = [];
       for (let i = 0; i < 5; i++) {
-        nails.push({ x: 100 + i * 100, y: 300, depth: 0 });
+        nails.push({ x: 100 + i * 140, y: 310, depth: 0, maxDepth: 40 });
       }
     }
 
     function drawGame() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      nails.forEach(nail => {
-        ctx.drawImage(nailImg, nail.x, nail.y + nail.depth, 20, 40);
+      
+      // Draw wood plank
+      drawPlank();
+      
+      // Draw all nails
+      nails.forEach((nail, index) => {
+        drawNail(nail.x, nail.y, nail.depth);
+        
+        // Show progress indicator for current nail
+        if (index === currentNail && gameStarted) {
+          ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+          ctx.fillRect(nail.x - 10, nail.y - 20, 40, 10);
+          ctx.fillStyle = 'rgba(0, 255, 0, 0.7)';
+          const progress = (hits / 3) * 40;
+          ctx.fillRect(nail.x - 10, nail.y - 20, progress, 10);
+        }
       });
-      if (gameStarted) {
-        const hammerX = nails[currentNail].x - 10;
-        const hammerY = nails[currentNail].y - 60;
-        ctx.save();
-        ctx.translate(hammerX + 30, hammerY + 30);
-        ctx.rotate(Math.sin(Date.now() / 100) * 0.2);
-        ctx.drawImage(hammerImg, -30, -30, 60, 60);
-        ctx.restore();
+      
+      // Draw hammer over current nail
+      if (gameStarted && currentNail < nails.length) {
+        const nail = nails[currentNail];
+        const hammerX = nail.x + 10;
+        const hammerY = nail.y - 60;
+        hammerAngle = Math.sin(Date.now() / 200) * 0.3;
+        drawHammer(hammerX, hammerY, hammerAngle);
       }
+      
       requestAnimationFrame(drawGame);
     }
 
     function startGame() {
-      playerName = document.getElementById('playerName').value || "Player";
+      const nameInput = document.getElementById('playerName');
+      playerName = nameInput.value.trim() || "Player";
       initNails();
       currentNail = 0;
       hits = 0;
       gameStarted = true;
       startTime = Date.now();
+      updateProgress();
     }
 
     function getTopScores() {
@@ -107,7 +185,7 @@
       try {
         localStorage.setItem('topScores', JSON.stringify(scores));
       } catch (e) {
-        // Ignore storage errors (e.g., Safari Private Mode)
+        console.warn('Could not save scores to localStorage');
       }
     }
 
@@ -120,35 +198,73 @@
       scores = scores.slice(0, 10);
       setTopScores(scores);
       updateLeaderboard();
-      alert(`Game Over! Time: ${timeTaken} seconds`);
+      
+      const rank = scores.findIndex(s => s.name === playerName && s.time === parseFloat(timeTaken)) + 1;
+      alert(`🎉 Game Complete!\n\nTime: ${timeTaken} seconds\nRank: #${rank}\n\nClick Start to play again!`);
+      updateProgress();
     }
 
     function updateLeaderboard() {
       const scores = getTopScores();
       const list = document.getElementById('topTimes');
       list.innerHTML = '';
-      scores.forEach(score => {
+      scores.forEach((score, index) => {
         const li = document.createElement('li');
-        li.textContent = `${score.name}: ${score.time}s`;
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '';
+        li.textContent = `${medal} ${score.name}: ${score.time}s`;
         list.appendChild(li);
       });
     }
 
+    function updateProgress() {
+      const progressDiv = document.getElementById('currentProgress');
+      if (gameStarted) {
+        progressDiv.innerHTML = `<strong>Nail ${currentNail + 1}/5</strong> - Hits: ${hits}/3`;
+      } else {
+        progressDiv.innerHTML = '';
+      }
+    }
+
+    function playHammerSound() {
+      // Create a simple beep sound using Web Audio API
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.value = 200;
+        oscillator.type = 'square';
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.1);
+      } catch (e) {
+        // Audio not supported, continue without sound
+      }
+    }
+
     document.addEventListener('keydown', (e) => {
       if (!gameStarted || e.code !== 'Space') return;
-      hammerSound.currentTime = 0;
-      const playPromise = hammerSound.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          // Swallow autoplay or interruption errors to avoid console noise
-        });
-      }
+      e.preventDefault();
+      
+      playHammerSound();
+      
       hits++;
+      updateProgress();
+      
       if (hits >= 3) {
         nails[currentNail].depth += 10;
         hits = 0;
-        if (nails[currentNail].depth >= 30) {
+        
+        if (nails[currentNail].depth >= nails[currentNail].maxDepth) {
           currentNail++;
+          updateProgress();
+          
           if (currentNail >= nails.length) {
             endGame();
           }
@@ -156,8 +272,10 @@
       }
     });
 
+    // Initialize
     updateLeaderboard();
     drawGame();
+    updateProgress();
   </script>
 </body>
 </html>

@@ -95,20 +95,36 @@
       startTime = Date.now();
     }
 
+    function getTopScores() {
+      try {
+        return JSON.parse(localStorage.getItem('topScores') || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function setTopScores(scores) {
+      try {
+        localStorage.setItem('topScores', JSON.stringify(scores));
+      } catch (e) {
+        // Ignore storage errors (e.g., Safari Private Mode)
+      }
+    }
+
     function endGame() {
       gameStarted = false;
       const timeTaken = ((Date.now() - startTime) / 1000).toFixed(2);
-      let scores = JSON.parse(localStorage.getItem('topScores') || '[]');
+      let scores = getTopScores();
       scores.push({ name: playerName, time: parseFloat(timeTaken) });
       scores.sort((a, b) => a.time - b.time);
       scores = scores.slice(0, 10);
-      localStorage.setItem('topScores', JSON.stringify(scores));
+      setTopScores(scores);
       updateLeaderboard();
       alert(`Game Over! Time: ${timeTaken} seconds`);
     }
 
     function updateLeaderboard() {
-      const scores = JSON.parse(localStorage.getItem('topScores') || '[]');
+      const scores = getTopScores();
       const list = document.getElementById('topTimes');
       list.innerHTML = '';
       scores.forEach(score => {
@@ -121,7 +137,12 @@
     document.addEventListener('keydown', (e) => {
       if (!gameStarted || e.code !== 'Space') return;
       hammerSound.currentTime = 0;
-      hammerSound.play();
+      const playPromise = hammerSound.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Swallow autoplay or interruption errors to avoid console noise
+        });
+      }
       hits++;
       if (hits >= 3) {
         nails[currentNail].depth += 10;
